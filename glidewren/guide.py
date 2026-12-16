@@ -18,7 +18,7 @@ def locate(image, label):
         args += ["--tessdata-dir", str(lang_dir)]
     lang = "eng+hin" if any("\u0900" <= c <= "\u097f" for c in label) else "eng"
     proc = subprocess.run(
-        args + ["-l", lang, "--psm", "11", "tsv"],
+        args + ["-l", lang, "--psm", "11", "-c", "tessedit_create_tsv=1"],
         input=image,
         capture_output=True,
         timeout=15,
