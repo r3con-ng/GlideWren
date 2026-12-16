@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=GlideWren
+Comment=Review project changes and find controls in one window
+Exec=glidewren gui
+Icon=glidewren
+Categories=Development;Utility;
+Terminal=false
+StartupNotify=true

@@ -1,0 +1,37 @@
+name: Check GlideWren
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
+      - name: Rust tests and optimized build
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+          cargo build --release --locked
+      - name: Install test dependencies
+        run: python -m pip install "mcp==1.28.1" "PyJWT[crypto]>=2.10,<3" "PySide6-Essentials>=6.8,<7" "httpx>=0.27,<1"
+      - name: Portable integration tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          python -m compileall -q glidewren
+          python -m unittest -v tests.test_core.Routing tests.test_bridge tests.test_desktop.PortalTest \
+            tests.test_core.WorkspaceTests.test_many_approvals tests.test_core.WorkspaceTests.test_denied \
+            tests.test_core.WorkspaceTests.test_stale_approval tests.test_core.WorkspaceTests.test_stale_undo \
+            tests.test_core.WorkspaceTests.test_expiry tests.test_core.WorkspaceTests.test_receipt \
+            tests.test_desktop.DesktopTest.test_cancel_and_reject_late_result \
+            tests.test_desktop.DesktopTest.test_edit_invalidates_approval
