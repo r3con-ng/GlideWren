@@ -1,24 +1,24 @@
 # Supervised accessibility validation (experimental)
 
-## Current state
+## Verified on BlackGene (KDE Wayland)
 
-On BlackGene (Garuda Linux, KDE Wayland), the AT-SPI service is active and the Python Atspi binding imports successfully. A Kate process launched with QT_ACCESSIBILITY=1 did not register in the AT-SPI desktop application tree. Discovery returned no supported controls; no toolbar action was performed. Do not claim a live action has passed.
+- KDE capture and local OCR passed in an approved disposable-window test.
+- Kate AT-SPI registration required enabling accessibility. The user later enabled it for testing; GlideWren does not modify the setting.
+- An explicitly approved Kate Find action opened the Find interface.
+- User confirmed the complete in-app arm, review, approval, Find and emergency-stop workflow on 2026-12-16.
+- Live results are user-confirmed, not independent security review.
 
-## Safe workflow
+## Security boundaries
 
-1. Open a disposable, non-sensitive document in Kate.
-2. Check whether Kate appears in the AT-SPI desktop tree before arming controls.
-3. Use the KDE GlobalShortcuts consent dialog, then click **Arm controls** explicitly.
-4. Only an allowlisted, visible, uniquely identified control may be offered for approval.
-5. Confirm each action individually; verify the visible outcome.
-6. Press the registered Stop shortcut once to terminate the session. The main Stop button and two-minute expiry remain available.
+- The assistant cannot directly invoke desktop controls. The UI requires arming and per-action confirmation.
+- Supported binaries, enabled named controls, unique targets and process start times are rechecked.
+- Collapsed-menu visibility exception applies only to allowlisted Kate Find.
+- Malformed approval targets are rejected before AT-SPI discovery.
+- KDE Stop shortcut, main Stop button and two-minute expiry end the session.
+- GlideWren does not alter KDE accessibility or bypass portal permissions.
 
-Do not enable global input injection, disable compositor security, or alter host accessibility settings just to pass the test.
+## Remaining release gates
 
-## Blocker and next checks
-
-The active accessibility bus exposes system helpers but not Kate, even when Kate starts with QT_ACCESSIBILITY=1. Investigate Qt's accessibility bridge and KDE session configuration in a controlled disposable test session. Do not assume a missing Python dependency: Atspi imports correctly.
-
-## Release gate
-
-Before merging, demonstrate Kate registration, one approved visible toolbar action, immediate stop, expiry, and the full automated security suite. If Kate does not expose controls, keep the feature experimental and disabled by default.
+- Independent security review of approval/cancellation races and accessibility exposure.
+- Confirm CI on the final PR head and full security test coverage.
+- Explicit owner approval before merging experimental desktop controls.

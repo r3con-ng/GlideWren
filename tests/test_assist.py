@@ -127,3 +127,21 @@ class ControlTest(unittest.TestCase):
         self.assertEqual(len(found), 1)
         self.assertEqual(found[0][0], "find")
         self.assertEqual(found[0][1], [0, 0])
+
+
+    def test_malformed_approval_rejected_before_discovery(self):
+        bad = [
+            None, [], {}, {**self.target, "pid": True},
+            {**self.target, "path": [-1]},
+            {**self.target, "path": ["0"]},
+            {**self.target, "number": 99},
+            {**self.target, "start": "not-a-start-time"},
+            {**self.target, "title": ""},
+            {**self.target, "extra": "unexpected"},
+        ]
+        with patch("glidewren.assist.discover") as discover:
+            for item in bad:
+                with self.subTest(item=item), self.assertRaises(RuntimeError):
+                    execute(None, item)
+            discover.assert_not_called()
+        self.node.do_action.assert_not_called()

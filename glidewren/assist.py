@@ -146,9 +146,30 @@ def discover(api, target=None):
                 yield identity, node
 
 
-def execute(api, target):
-    if target.get("app") not in APPS or target.get("action") not in ACTIONS:
+def validate_target(target):
+    """Reject malformed approval requests before touching AT-SPI."""
+    if not isinstance(target, dict) or set(target) != {
+        "app", "action", "pid", "start", "path", "number", "title"
+    }:
+        raise RuntimeError("Invalid approval target")
+    if target["app"] not in APPS or target["action"] not in ACTIONS:
         raise RuntimeError("Unsupported action")
+    if type(target["pid"]) is not int or target["pid"] <= 0:
+        raise RuntimeError("Invalid process identity")
+    if not isinstance(target["start"], str) or not target["start"].isdigit():
+        raise RuntimeError("Invalid process identity")
+    if not isinstance(target["title"], str) or not 0 < len(target["title"]) <= 220:
+        raise RuntimeError("Invalid window title")
+    if not isinstance(target["path"], list) or not 1 <= len(target["path"]) <= 13:
+        raise RuntimeError("Invalid control path")
+    if any(type(i) is not int or not 0 <= i < 100 for i in target["path"]):
+        raise RuntimeError("Invalid control path")
+    if type(target["number"]) is not int or not 0 <= target["number"] < 8:
+        raise RuntimeError("Invalid action number")
+
+
+def execute(api, target):
+    validate_target(target)
     matches = [
         (item, node)
         for item, node in discover(api, target)
