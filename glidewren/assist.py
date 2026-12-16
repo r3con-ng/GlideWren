@@ -77,21 +77,27 @@ def walk(api, node, path, remaining, deadline, app=None):
         if role == api.Role.BUTTON and not visible(api, node):
             return
         if role == api.Role.MENU_ITEM:
-            if app != "kate" or name not in KATE_MENU:
+            # Menu containers such as Edit have child popup menus.
+            # Traverse them, but never offer the container as an action.
+            if app == "kate" and name in KATE_MENU:
+                if node.get_state_set().contains(api.StateType.ENABLED):
+                    press = [
+                        i for i in range(min(node.get_n_actions(), 8))
+                        if node.get_action_name(i).lower() in ("press", "click", "activate")
+                    ]
+                    if len(press) == 1:
+                        yield KATE_MENU[name], path, press[0], node
                 return
-            name = KATE_MENU[name]
-        elif name not in ACTIONS:
+        else:
+            if name not in ACTIONS or not node.get_state_set().contains(api.StateType.ENABLED):
+                return
+            press = [
+                i for i in range(min(node.get_n_actions(), 8))
+                if node.get_action_name(i).lower() in ("press", "click", "activate")
+            ]
+            if len(press) == 1:
+                yield name, path, press[0], node
             return
-        if api is not None and not node.get_state_set().contains(api.StateType.ENABLED):
-            return
-        press = [
-            i
-            for i in range(min(node.get_n_actions(), 8))
-            if node.get_action_name(i).lower() in ("press", "click", "activate")
-        ]
-        if len(press) == 1:
-            yield name, path, press[0], node
-        return
     # Avoid reading document text or visiting large grids and web views.
     if role in (
         api.Role.TEXT,

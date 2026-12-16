@@ -72,6 +72,7 @@ class ControlTest(unittest.TestCase):
         node.get_role.return_value = 2
         node.get_name.return_value = "Find…"
         node.get_n_actions.return_value = 1
+        node.get_child_count.return_value = 0
         node.get_action_name.return_value = "Press"
         node.get_state_set.return_value.contains.return_value = True
         with patch("glidewren.assist.time.monotonic", return_value=1):
@@ -87,6 +88,7 @@ class ControlTest(unittest.TestCase):
         node.get_role.return_value = 2
         node.get_name.return_value = "Find…"
         node.get_n_actions.return_value = 1
+        node.get_child_count.return_value = 0
         node.get_action_name.return_value = "Press"
         node.get_state_set.return_value.contains.side_effect = lambda s: s == 3
         with patch("glidewren.assist.time.monotonic", return_value=1):
@@ -102,3 +104,26 @@ class ControlTest(unittest.TestCase):
             result = readiness()
         self.assertFalse(result["ready"])
         self.assertIn("AT-SPI", result["reason"])
+
+    def test_kate_nested_edit_menu_discovery(self):
+        from types import SimpleNamespace
+        roles = SimpleNamespace(BUTTON=1, MENU_ITEM=2, TEXT=3, PASSWORD_TEXT=4,
+                                DOCUMENT_WEB=5, DOCUMENT_TEXT=6, TABLE=7)
+        api = SimpleNamespace(Role=roles, StateType=SimpleNamespace(SHOWING=1, VISIBLE=2, ENABLED=3))
+        parent = Mock()
+        parent.get_role.return_value = 2
+        parent.get_name.return_value = "Edit"
+        parent.get_child_count.return_value = 1
+        leaf = Mock()
+        leaf.get_role.return_value = 2
+        leaf.get_name.return_value = "Find…"
+        leaf.get_child_count.return_value = 0
+        leaf.get_n_actions.return_value = 1
+        leaf.get_action_name.return_value = "Press"
+        leaf.get_state_set.return_value.contains.return_value = True
+        parent.get_child_at_index.return_value = leaf
+        with patch("glidewren.assist.time.monotonic", return_value=1):
+            found = list(walk(api, parent, [0], [10], 2, "kate"))
+        self.assertEqual(len(found), 1)
+        self.assertEqual(found[0][0], "find")
+        self.assertEqual(found[0][1], [0, 0])
