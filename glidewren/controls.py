@@ -25,7 +25,7 @@ class Controls(QWidget):
         instructions.setWordWrap(True)
         layout.addWidget(instructions)
         self.message = QLabel(
-            "Bind and test a KDE stop shortcut before listing controls. Access expires after two minutes."
+            "Bind a KDE Stop shortcut, then click Arm controls. The shortcut stops immediately. Access expires after two minutes."
         )
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setWordWrap(True)
@@ -33,6 +33,10 @@ class Controls(QWidget):
         self.begin = QPushButton("Set up Stop in KDE…")
         self.begin.clicked.connect(self.start)
         layout.addWidget(self.begin)
+        self.arm = QPushButton("Arm controls")
+        self.arm.setEnabled(False)
+        self.arm.clicked.connect(self.arm_controls)
+        layout.addWidget(self.arm)
         self.choices = QComboBox()
         self.choices.setMinimumContentsLength(15)
         self.choices.setSizeAdjustPolicy(
@@ -50,6 +54,7 @@ class Controls(QWidget):
         self.choices.clear()
         self.review.setEnabled(False)
         self.begin.setEnabled(True)
+        self.arm.setEnabled(False)
         self.message.setText(text)
         guard, worker = self.guard, self.worker
         self.guard = self.worker = None
@@ -66,7 +71,7 @@ class Controls(QWidget):
         self.guard = p
         self.begin.setEnabled(False)
         self.message.setText(
-            "Choose a Stop shortcut in KDE. You can cancel at any time."
+            "Choose a Stop shortcut in KDE. After it is bound, click Arm controls."
         )
         p.readyReadStandardOutput.connect(lambda: self.events(p))
         p.finished.connect(lambda *args: self.stopped(p))
@@ -86,17 +91,29 @@ class Controls(QWidget):
             return
         while p.canReadLine():
             line = bytes(p.readLine()).decode(errors="replace").strip()
-            if line.startswith("test "):
+            if line.startswith("bound "):
+                self.arm.setEnabled(True)
                 self.message.setText(
-                    "Press "
-                    + line[5:]
-                    + " once to test Stop. A second press ends this session."
+                    "Stop shortcut: " + line[6:] +
+                    ". Click Arm controls to enable discovery. Press the shortcut once to stop."
                 )
-            elif line == "ready":
-                self.ready = True
-                self.owner.indicator.setText("ASSISTANCE   /   ARMED")
-                self.message.setText("Reading supported toolbar buttons only…")
-                self.run(None)
+            elif line == "stopped":
+                self.owner.stop()
+                self.message.setText("Emergency stop activated. Assistance disabled.")
+
+    def arm_controls(self):
+        if (
+            self.guard is None
+            or self.guard.state() != QProcess.ProcessState.Running
+            or not self.arm.isEnabled()
+            or self.ready
+        ):
+            return
+        self.ready = True
+        self.arm.setEnabled(False)
+        self.owner.indicator.setText("ASSISTANCE   /   ARMED")
+        self.message.setText("Reading supported toolbar buttons only. Stop shortcut is active.")
+        self.run(None)
 
     def approve(self):
         choice = self.choices.currentData()

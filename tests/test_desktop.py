@@ -90,6 +90,11 @@ class DesktopTest(unittest.TestCase):
         self.window.sample()
         self.app.processEvents()
 
+    def test_supervised_controls_require_explicit_arm(self):
+        self.assertFalse(self.window.controls.arm.isEnabled())
+        self.window.controls.arm_controls()
+        self.assertFalse(self.window.controls.ready)
+
     def test_supervised_controls_are_disarmed_initially(self):
         self.assertFalse(self.window.controls.ready)
         self.assertFalse(self.window.controls.review.isEnabled())
