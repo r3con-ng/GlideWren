@@ -7,6 +7,7 @@ from pathlib import Path
 
 APPS = {"okular", "gwenview", "kate", "kwrite"}
 ACTIONS = {"zoom in", "zoom out", "find", "previous page", "next page"}
+KATE_MENU = {"find…": "find", "find...": "find"}
 
 
 def app_name(pid):
@@ -34,20 +35,24 @@ def visible(api, node):
     )
 
 
-def walk(api, node, path, remaining, deadline):
+def walk(api, node, path, remaining, deadline, app=None):
     if remaining[0] <= 0 or time.monotonic() > deadline:
         raise RuntimeError("Control scan exceeded the limit.")
     remaining[0] -= 1
     if len(path) > 12:
         return
     role = node.get_role()
-    if role == api.Role.BUTTON:
+    if role in (api.Role.BUTTON, api.Role.MENU_ITEM):
         if not visible(api, node):
             return
         name = (node.get_name() or "").strip().casefold().replace("&", "")
-        if name not in ACTIONS or not node.get_state_set().contains(
-            api.StateType.ENABLED
-        ):
+        if role == api.Role.MENU_ITEM:
+            if app != "kate" or name not in KATE_MENU:
+                return
+            name = KATE_MENU[name]
+        elif name not in ACTIONS:
+            return
+        if not node.get_state_set().contains(api.StateType.ENABLED):
             return
         press = [
             i
@@ -67,7 +72,7 @@ def walk(api, node, path, remaining, deadline):
     ):
         return
     for idx, child in children(node):
-        yield from walk(api, child, path + [idx], remaining, deadline)
+        yield from walk(api, child, path + [idx], remaining, deadline, app)
 
 
 def discover(api, target=None):
@@ -91,7 +96,7 @@ def discover(api, target=None):
             if not title or len(title) > 220:
                 continue
             for action, path, number, node in walk(
-                api, window, [idx], remaining, deadline
+                api, window, [idx], remaining, deadline, binary
             ):
                 identity = dict(
                     app=binary,

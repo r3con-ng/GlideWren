@@ -1,6 +1,6 @@
 import unittest
 from unittest.mock import Mock, patch
-from glidewren.assist import execute
+from glidewren.assist import execute, walk
 
 
 class ControlTest(unittest.TestCase):
@@ -64,3 +64,18 @@ class ControlTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 execute(None, self.target)
         self.node.do_action.assert_not_called()
+
+    def test_kate_find_menu_only(self):
+        from types import SimpleNamespace
+        api = SimpleNamespace(Role=SimpleNamespace(BUTTON=1, MENU_ITEM=2, TEXT=3, PASSWORD_TEXT=4, DOCUMENT_WEB=5, DOCUMENT_TEXT=6, TABLE=7), StateType=SimpleNamespace(SHOWING=1, VISIBLE=2, ENABLED=3))
+        node = Mock()
+        node.get_role.return_value = 2
+        node.get_name.return_value = "Find…"
+        node.get_n_actions.return_value = 1
+        node.get_action_name.return_value = "Press"
+        node.get_state_set.return_value.contains.return_value = True
+        with patch("glidewren.assist.time.monotonic", return_value=1):
+            self.assertEqual(len(list(walk(api, node, [0], [5], 2, "kate"))), 1)
+            self.assertEqual(list(walk(api, node, [0], [5], 2, "kwrite")), [])
+            node.get_name.return_value = "Save As"
+            self.assertEqual(list(walk(api, node, [0], [5], 2, "kate")), [])
