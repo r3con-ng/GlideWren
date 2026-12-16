@@ -22,6 +22,21 @@ class PortalTest(unittest.TestCase):
                 portal.require_window(selection)
         self.assertEqual(portal.require_window([(88, {"source_type": 2})]), 88)
 
+    def test_frame_stream_graceful_reader_disconnect(self):
+        import io
+        import struct
+        out = io.BytesIO()
+        self.assertTrue(portal.send_frame(out, b"test"))
+        self.assertEqual(out.getvalue(), struct.pack("!I", 4) + b"test")
+
+        class Closed:
+            def write(self, _data):
+                raise BrokenPipeError()
+            def flush(self):
+                pass
+
+        self.assertFalse(portal.send_frame(Closed(), b"test"))
+
     def test_portal_maintains_approved_session_after_first_frame(self):
         from pathlib import Path
         source = Path(portal.__file__).read_text()

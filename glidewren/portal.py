@@ -18,6 +18,16 @@ def capture_pipeline(fd, node):
     )
 
 
+def send_frame(output, frame):
+    """Return False when the consumer has closed the stream."""
+    try:
+        output.write(struct.pack("!I", len(frame)) + frame)
+        output.flush()
+    except (BrokenPipeError, ConnectionResetError):
+        return False
+    return True
+
+
 def require_window(streams):
     if len(streams) != 1 or int(streams[0][1].get("source_type", 0)) != 2:
         raise RuntimeError(
@@ -206,8 +216,8 @@ def capture(shortcut=False):
             buf = data.extract_dup(0, n)
             if not buf.startswith(b"\x89PNG"):
                 continue
-            sys.stdout.buffer.write(struct.pack("!I", n) + buf)
-            sys.stdout.buffer.flush()
+            if not send_frame(sys.stdout.buffer, buf):
+                return
             frames_seen += 1
             deadline = time.monotonic() + 45
     finally:
