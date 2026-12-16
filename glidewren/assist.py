@@ -1,0 +1,149 @@
+"""Opt-in, one-button AT-SPI assistance in a short-lived worker."""
+
+import json
+import sys
+import time
+from pathlib import Path
+
+APPS = {"okular", "gwenview", "kate", "kwrite"}
+ACTIONS = {"zoom in", "zoom out", "find", "previous page", "next page"}
+
+
+def app_name(pid):
+    executable = Path(f"/proc/{pid}/exe").resolve(strict=True)
+    if executable.parent != Path("/usr/bin") or executable.name not in APPS:
+        return None
+    return executable.name
+
+
+def birth(pid):
+    return Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19]
+
+
+def children(node):
+    for i in range(min(100, max(0, node.get_child_count()))):
+        child = node.get_child_at_index(i)
+        if child is not None:
+            yield i, child
+
+
+def visible(api, node):
+    states = node.get_state_set()
+    return all(
+        states.contains(s) for s in (api.StateType.SHOWING, api.StateType.VISIBLE)
+    )
+
+
+def walk(api, node, path, remaining, deadline):
+    if remaining[0] <= 0 or time.monotonic() > deadline:
+        raise RuntimeError("Control scan exceeded the limit.")
+    remaining[0] -= 1
+    if len(path) > 12:
+        return
+    role = node.get_role()
+    if role == api.Role.BUTTON:
+        if not visible(api, node):
+            return
+        name = (node.get_name() or "").strip().casefold().replace("&", "")
+        if name not in ACTIONS or not node.get_state_set().contains(
+            api.StateType.ENABLED
+        ):
+            return
+        press = [
+            i
+            for i in range(min(node.get_n_actions(), 8))
+            if node.get_action_name(i).lower() in ("press", "click", "activate")
+        ]
+        if len(press) == 1:
+            yield name, path, press[0], node
+        return
+    # Avoid reading document text or visiting large grids and web views.
+    if role in (
+        api.Role.TEXT,
+        api.Role.PASSWORD_TEXT,
+        api.Role.DOCUMENT_WEB,
+        api.Role.DOCUMENT_TEXT,
+        api.Role.TABLE,
+    ):
+        return
+    for idx, child in children(node):
+        yield from walk(api, child, path + [idx], remaining, deadline)
+
+
+def discover(api, target=None):
+    deadline = time.monotonic() + 4
+    remaining = [1400]
+    for _, app in children(api.get_desktop(0)):
+        try:
+            pid = app.get_process_id()
+            if target and target.get("pid") != pid:
+                continue
+            binary = app_name(pid)
+            if not binary:
+                continue
+            start = birth(pid)
+        except (OSError, ValueError):
+            continue
+        for idx, window in children(app):
+            if window.get_role() != api.Role.FRAME or not visible(api, window):
+                continue
+            title = window.get_name()
+            if not title or len(title) > 220:
+                continue
+            for action, path, number, node in walk(
+                api, window, [idx], remaining, deadline
+            ):
+                identity = dict(
+                    app=binary,
+                    pid=pid,
+                    start=start,
+                    title=title,
+                    action=action,
+                    path=path,
+                    number=number,
+                )
+                yield identity, node
+
+
+def execute(api, target):
+    if target.get("app") not in APPS or target.get("action") not in ACTIONS:
+        raise RuntimeError("Unsupported action")
+    matches = [
+        (item, node)
+        for item, node in discover(api, target)
+        if item["title"] == target["title"] and item["action"] == target["action"]
+    ]
+    if len(matches) != 1 or matches[0][0] != target:
+        raise RuntimeError("The target changed or is ambiguous")
+    item, node = matches[0]
+    if birth(item["pid"]) != item["start"] or not visible(api, node):
+        raise RuntimeError("Window changed")
+    if not node.do_action(item["number"]):
+        raise RuntimeError("The application refused the action")
+    return {"status": "Requested once. Confirm the visible result in the app."}
+
+
+def main():
+    import gi
+
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+
+    Atspi.set_timeout(400, 800)
+    request = json.loads(sys.stdin.readline(8000))
+    if request is None:
+        return [item for item, node in discover(Atspi)]
+    return execute(Atspi, request)
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps(main()))
+    except Exception:
+        print(
+            json.dumps(
+                {
+                    "error": "No action verified. Confirm the app is open and its control is visible and unique."
+                }
+            )
+        )

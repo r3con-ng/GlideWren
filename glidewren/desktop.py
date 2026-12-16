@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QSplitter,
 )
 from . import assistant, guide
+from .controls import Controls
 from .workspace import Project, Receipts, ROOT
 from .jobs import TestJob
 
@@ -162,6 +163,8 @@ class Desktop(QMainWindow):
         content.addWidget(self.tabs, 1)
         self.work_page()
         self.guide_page()
+        self.controls = Controls(self)
+        self.tabs.addTab(self.controls, "Supervised controls")
         self.activity = output()
         self.tabs.addTab(self.activity, "Activity")
         self.tabs.currentChanged.connect(self.tab)
@@ -270,7 +273,7 @@ class Desktop(QMainWindow):
     def tab(self, index):
         if index != 1 and self.stream:
             self.stop()
-        if index == 2:
+        if index == 3:
             self.activity.setPlainText(
                 "\n".join("   ·   ".join(row) for row in self.receipts.recent())
                 or "No completed tasks yet."
@@ -677,6 +680,8 @@ class Desktop(QMainWindow):
         self.hint.setText("Sharing one window locally.")
 
     def stop(self):
+        if hasattr(self, "controls"):
+            self.controls.reset()
         self.epoch += 1
         self.invalidate()
         self.busy = False
