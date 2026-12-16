@@ -134,16 +134,10 @@ def capture(shortcut=False):
             )
             if not trigger:
                 raise RuntimeError("No stop shortcut was bound.")
-            state = {"tested": False}
-
             def activate(session_id, identifier, *args):
-                if session_id != handle or identifier != name:
-                    return
-                if state["tested"]:
+                if session_id == handle and identifier == name:
+                    print("stopped", flush=True)
                     loop.quit()
-                else:
-                    state["tested"] = True
-                    print("ready", flush=True)
 
             portal.connect_to_signal("Activated", activate)
             portal.connect_to_signal(
@@ -151,7 +145,7 @@ def capture(shortcut=False):
                 lambda sid, *a: loop.quit() if sid == handle else None,
             )
             session.connect_to_signal("Closed", lambda *a: loop.quit())
-            print("test " + trigger.replace("\n", " "), flush=True)
+            print("bound " + trigger.replace("\n", " "), flush=True)
             GLib.timeout_add_seconds(120, lambda: loop.quit())
             loop.run()
         finally:
