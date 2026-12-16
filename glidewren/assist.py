@@ -43,16 +43,18 @@ def walk(api, node, path, remaining, deadline, app=None):
         return
     role = node.get_role()
     if role in (api.Role.BUTTON, api.Role.MENU_ITEM):
-        if not visible(api, node):
-            return
+        # Qt menu entries can be enabled while their menu is collapsed.
+        # Only the explicitly allowlisted Kate Find entry gets this exception.
         name = (node.get_name() or "").strip().casefold().replace("&", "")
+        if role == api.Role.BUTTON and not visible(api, node):
+            return
         if role == api.Role.MENU_ITEM:
             if app != "kate" or name not in KATE_MENU:
                 return
             name = KATE_MENU[name]
         elif name not in ACTIONS:
             return
-        if not node.get_state_set().contains(api.StateType.ENABLED):
+        if api is not None and not node.get_state_set().contains(api.StateType.ENABLED):
             return
         press = [
             i
@@ -121,8 +123,19 @@ def execute(api, target):
     if len(matches) != 1 or matches[0][0] != target:
         raise RuntimeError("The target changed or is ambiguous")
     item, node = matches[0]
-    if birth(item["pid"]) != item["start"] or not visible(api, node):
+    if birth(item["pid"]) != item["start"]:
         raise RuntimeError("Window changed")
+    kate_find_menu = (
+        item["app"] == "kate"
+        and item["action"] == "find"
+        and api is not None
+        and node.get_role() == api.Role.MENU_ITEM
+        and (node.get_name() or "").strip().casefold().replace("&", "") in KATE_MENU
+    )
+    if not kate_find_menu and not visible(api, node):
+        raise RuntimeError("Window changed")
+    if api is not None and not node.get_state_set().contains(api.StateType.ENABLED):
+        raise RuntimeError("Control disabled")
     if not node.do_action(item["number"]):
         raise RuntimeError("The application refused the action")
     return {"status": "Requested once. Confirm the visible result in the app."}
