@@ -10,6 +10,34 @@ ACTIONS = {"zoom in", "zoom out", "find", "previous page", "next page"}
 KATE_MENU = {"find…": "find", "find...": "find"}
 
 
+def readiness():
+    """Read-only checks; never alter desktop accessibility permissions."""
+    try:
+        import dbus
+        bus = dbus.SessionBus()
+        obj = bus.get_object("org.a11y.Bus", "/org/a11y/bus")
+        props = dbus.Interface(obj, "org.freedesktop.DBus.Properties")
+        enabled = bool(props.Get("org.a11y.Status", "IsEnabled"))
+    except Exception:
+        return {"ready": False, "reason": "AT-SPI status unavailable. Check KDE accessibility services."}
+    if not enabled:
+        return {"ready": False, "reason": "KDE accessibility is disabled. Enable it in system settings for this test, then restart Kate. GlideWren will not change this setting."}
+    try:
+        import gi
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi
+        desktop = Atspi.get_desktop(0)
+        kate = any(
+            (desktop.get_child_at_index(i).get_name() or "").casefold() == "kate"
+            for i in range(desktop.get_child_count())
+        )
+    except Exception:
+        return {"ready": False, "reason": "AT-SPI application discovery unavailable."}
+    if not kate:
+        return {"ready": False, "reason": "Kate is not exposed through AT-SPI. Open a disposable Kate document after enabling accessibility."}
+    return {"ready": True, "reason": "Kate is accessible. Discovering allowlisted controls."}
+
+
 def app_name(pid):
     executable = Path(f"/proc/{pid}/exe").resolve(strict=True)
     if executable.parent != Path("/usr/bin") or executable.name not in APPS:
@@ -150,6 +178,9 @@ def main():
     Atspi.set_timeout(400, 800)
     request = json.loads(sys.stdin.readline(8000))
     if request is None:
+        status = readiness()
+        if not status["ready"]:
+            return {"error": status["reason"]}
         return [item for item, node in discover(Atspi)]
     return execute(Atspi, request)
 

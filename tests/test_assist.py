@@ -94,3 +94,11 @@ class ControlTest(unittest.TestCase):
             self.assertFalse(list(walk(api, node, [0], [5], 2, "kwrite")))
             node.get_name.return_value = "Save As"
             self.assertFalse(list(walk(api, node, [0], [5], 2, "kate")))
+
+    def test_readiness_fails_closed_when_dbus_missing(self):
+        from glidewren.assist import readiness
+        import sys
+        with patch.dict(sys.modules, {"dbus": None}):
+            result = readiness()
+        self.assertFalse(result["ready"])
+        self.assertIn("AT-SPI", result["reason"])

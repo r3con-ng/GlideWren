@@ -20,7 +20,9 @@ class Controls(QWidget):
         heading.setObjectName("kicker")
         layout.addWidget(heading)
         instructions = QLabel(
-            "Choose a visible toolbar button in Kate, KWrite, Gwenview or Okular. Only Find, Zoom In, Zoom Out and page navigation are eligible. One action per approval. No pointer movement or typed input."
+            "Open a disposable Kate document and enable KDE accessibility before testing. "
+            "Only explicitly approved, allowlisted actions are permitted. "
+            "GlideWren never changes accessibility settings automatically."
         )
         instructions.setWordWrap(True)
         layout.addWidget(instructions)
