@@ -172,5 +172,7 @@ class Controls(QWidget):
                 )
         else:
             self.message.setText(
-                "No supported visible buttons found. Open a supported app or use Window guide."
+                "No supported accessible toolbar buttons were exposed. "
+                "Check that the application supports AT-SPI on this KDE session; "
+                "no control action was performed."
             )

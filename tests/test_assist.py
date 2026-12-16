@@ -44,3 +44,23 @@ class ControlTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.attempt([(self.target, self.node)])
         self.node.do_action.assert_not_called()
+
+    def test_changed_process_identity_rejected(self):
+        with (
+            patch("glidewren.assist.discover", return_value=[(self.target, self.node)]),
+            patch("glidewren.assist.birth", return_value="different"),
+            patch("glidewren.assist.visible", return_value=True),
+        ):
+            with self.assertRaises(RuntimeError):
+                execute(None, self.target)
+        self.node.do_action.assert_not_called()
+
+    def test_hidden_control_rejected(self):
+        with (
+            patch("glidewren.assist.discover", return_value=[(self.target, self.node)]),
+            patch("glidewren.assist.birth", return_value="42"),
+            patch("glidewren.assist.visible", return_value=False),
+        ):
+            with self.assertRaises(RuntimeError):
+                execute(None, self.target)
+        self.node.do_action.assert_not_called()
