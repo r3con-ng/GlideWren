@@ -7,6 +7,17 @@ import secrets
 import struct
 
 
+def capture_pipeline(fd, node):
+    """Build a low-latency portal stream without forcing a frame rate."""
+    return (
+        f"pipewiresrc fd={int(fd)} path={int(node)} do-timestamp=true ! "
+        "queue leaky=downstream max-size-buffers=2 ! videoconvert ! videoscale ! "
+        "video/x-raw,format=RGB,width=(int)[1,1600],height=(int)[1,1200],pixel-aspect-ratio=1/1 ! "
+        "pngenc ! "
+        "appsink name=frames emit-signals=false max-buffers=1 drop=true sync=false"
+    )
+
+
 def require_window(streams):
     if len(streams) != 1 or int(streams[0][1].get("source_type", 0)) != 2:
         raise RuntimeError(
@@ -15,7 +26,7 @@ def require_window(streams):
     return int(streams[0][0])
 
 
-def capture():
+def capture(shortcut=False):
     import dbus
     from dbus.mainloop.glib import DBusGMainLoop
     import gi
@@ -29,7 +40,10 @@ def capture():
     dest = "org.freedesktop.portal.Desktop"
     base = "/org/freedesktop/portal/desktop"
     prefix = "org.freedesktop.portal."
-    portal = dbus.Interface(bus.get_object(dest, base), prefix + "ScreenCast")
+    portal = dbus.Interface(
+        bus.get_object(dest, base),
+        prefix + ("GlobalShortcuts" if shortcut else "ScreenCast"),
+    )
 
     def request(method, *args, **opts):
         token = "gw" + secrets.token_hex(12)
@@ -76,6 +90,66 @@ def capture():
         )["session_handle"]
     )
     session = dbus.Interface(bus.get_object(dest, handle), prefix + "Session")
+    if shortcut:
+        loop = GLib.MainLoop()
+        name = "stop-glidewren"
+        try:
+            selected = request(
+                portal.BindShortcuts,
+                handle,
+                dbus.Array(
+                    [
+                        (
+                            name,
+                            dbus.Dictionary(
+                                {
+                                    "description": "Stop GlideWren assistance",
+                                    "preferred_trigger": "CTRL+ALT+Escape",
+                                },
+                                signature="sv",
+                            ),
+                        )
+                    ],
+                    signature="(sa{sv})",
+                ),
+                "",
+            )
+            trigger = next(
+                (
+                    str(props.get("trigger_description", ""))
+                    for key, props in selected.get("shortcuts", [])
+                    if key == name
+                ),
+                "",
+            )
+            if not trigger:
+                raise RuntimeError("No stop shortcut was bound.")
+            state = {"tested": False}
+
+            def activate(session_id, identifier, *args):
+                if session_id != handle or identifier != name:
+                    return
+                if state["tested"]:
+                    loop.quit()
+                else:
+                    state["tested"] = True
+                    print("ready", flush=True)
+
+            portal.connect_to_signal("Activated", activate)
+            portal.connect_to_signal(
+                "ShortcutsChanged",
+                lambda sid, *a: loop.quit() if sid == handle else None,
+            )
+            session.connect_to_signal("Closed", lambda *a: loop.quit())
+            print("test " + trigger.replace("\n", " "), flush=True)
+            GLib.timeout_add_seconds(120, lambda: loop.quit())
+            loop.run()
+        finally:
+            try:
+                session.Close()
+            except dbus.DBusException:
+                pass
+        return
     pipeline = None
     fd = None
     try:
@@ -89,12 +163,13 @@ def capture():
         fd = portal.OpenPipeWireRemote(
             handle, dbus.Dictionary({}, signature="sv")
         ).take()
-        pipeline = Gst.parse_launch(
-            f"pipewiresrc fd={fd} path={node} do-timestamp=true ! queue leaky=downstream max-size-buffers=1 ! videoconvert ! videoscale ! video/x-raw,format=RGB,width=(int)[1,1600],height=(int)[1,1200],pixel-aspect-ratio=1/1 ! pngenc ! appsink name=frames emit-signals=false max-buffers=1 drop=true sync=false"
-        )
+        pipeline = Gst.parse_launch(capture_pipeline(fd, node))
         sink = pipeline.get_by_name("frames")
-        pipeline.set_state(Gst.State.PLAYING)
-        deadline = time.monotonic() + 5
+        state = pipeline.set_state(Gst.State.PLAYING)
+        if state == Gst.StateChangeReturn.FAILURE:
+            raise RuntimeError("GStreamer could not start the PipeWire capture pipeline.")
+        deadline = time.monotonic() + 12
+        frames_seen = 0
         context = GLib.MainContext.default()
         closed = []
         session.connect_to_signal("Closed", lambda *args: closed.append(True))
@@ -102,17 +177,27 @@ def capture():
             while context.pending():
                 context.iteration(False)
             sample = sink.emit("try-pull-sample", 150 * Gst.MSECOND)
-            if pipeline.get_bus().pop_filtered(
+            message = pipeline.get_bus().pop_filtered(
                 Gst.MessageType.ERROR | Gst.MessageType.EOS
-            ):
-                raise RuntimeError(
-                    "The portal stream stopped or returned an unsupported buffer."
-                )
+            )
+            if message:
+                if message.type == Gst.MessageType.ERROR:
+                    error, debug = message.parse_error()
+                    raise RuntimeError(
+                        "GStreamer capture error: " + str(error)
+                    )
+                raise RuntimeError("The KDE window stream ended.")
             if not sample:
                 if time.monotonic() > deadline:
-                    raise RuntimeError(
-                        "No readable window image. Select the window again."
-                    )
+                    if frames_seen:
+                        # Static Wayland windows may stop producing frames.
+                        # Keep the approved session alive for subsequent redraws.
+                        deadline = time.monotonic() + 45
+                        print("Capture idle; waiting for window redraw.", file=sys.stderr, flush=True)
+                    else:
+                        raise RuntimeError(
+                            "Window capture stalled before first frame. Check PipeWire and KDE portal."
+                        )
                 continue
             data = sample.get_buffer()
             n = data.get_size()
@@ -123,8 +208,8 @@ def capture():
                 continue
             sys.stdout.buffer.write(struct.pack("!I", n) + buf)
             sys.stdout.buffer.flush()
+            frames_seen += 1
             deadline = time.monotonic() + 45
-            time.sleep(0.32)
     finally:
         if pipeline is not None:
             pipeline.set_state(Gst.State.NULL)
@@ -138,7 +223,7 @@ def capture():
 
 if __name__ == "__main__":
     try:
-        capture()
+        capture(sys.argv[1:] == ["--shortcut"])
     except (RuntimeError, ImportError) as error:
         print(error, file=sys.stderr)
         sys.exit(1)

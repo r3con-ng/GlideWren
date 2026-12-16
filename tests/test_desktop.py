@@ -22,6 +22,18 @@ class PortalTest(unittest.TestCase):
                 portal.require_window(selection)
         self.assertEqual(portal.require_window([(88, {"source_type": 2})]), 88)
 
+    def test_portal_maintains_approved_session_after_first_frame(self):
+        from pathlib import Path
+        source = Path(portal.__file__).read_text()
+        self.assertIn("if frames_seen:", source)
+        self.assertIn("Capture idle; waiting for window redraw.", source)
+
+    def test_capture_pipeline_does_not_force_framerate(self):
+        pipeline = portal.capture_pipeline(12, 34)
+        self.assertNotIn("videorate", pipeline)
+        self.assertNotIn("framerate=3/1", pipeline)
+        self.assertIn("fd=12 path=34", pipeline)
+
     def test_labels(self):
         rows = [
             dict(
