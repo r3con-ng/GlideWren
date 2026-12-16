@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Optional local assets. No root privileges, global installs or microphone access.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p .local/tessdata
+cd .local
+data=87416418657359cb625c412a48b6e1d6d41c29bd
+speech=4979e04f5dcaccb36057e059bbaed8a2f5288315
+getfile() {
+  curl --proto '=https' --proto-redir '=https' --max-time 300 -fsSL --retry 2 "$1" -o "$2.part"
+}
+for lang in eng hin; do
+  case "$lang" in
+    eng) blob=bbef4675053b5b468cdb477053e28b1c698ba08e ;;
+    hin) blob=a8f0aaec09378115b12a2c6287c57695d082aea2 ;;
+  esac
+  file=tessdata/$lang.traineddata
+  if [[ ! -f "$file" ]] || [[ "$(git hash-object "$file")" != "$blob" ]]; then
+    getfile "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/$data/$lang.traineddata" "$file"
+    test "$(git hash-object "$file.part")" = "$blob"
+    mv "$file.part" "$file"
+  fi
+done
+echo 'Verified English and Hindi OCR data'
+if [[ ! -d whisper.cpp/.git ]]; then
+  git clone --depth=1 --branch v1.8.2 https://github.com/ggml-org/whisper.cpp.git
+fi
+test "$(git -C whisper.cpp rev-parse HEAD)" = "$speech"
+git -C whisper.cpp diff --quiet HEAD --
+cmake -S whisper.cpp -B whisper-build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DBUILD_SHARED_LIBS=OFF -DWHISPER_BUILD_TESTS=OFF -DGGML_NATIVE=OFF -DGGML_CCACHE=OFF
+cmake --build whisper-build --target whisper-cli --parallel 2
+model=ggml-base-q5_1.bin
+hash=422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898
+if ! echo "$hash  $model" | sha256sum --check --status; then
+  getfile "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$model" "$model"
+  echo "$hash  $model.part" | sha256sum --check
+  mv "$model.part" "$model"
+fi
+echo 'Offline speech ready'
