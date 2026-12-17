@@ -22,3 +22,27 @@
 - Independent security review of approval/cancellation races and accessibility exposure.
 - Confirm CI on the final PR head and full security test coverage.
 - Explicit owner approval before merging experimental desktop controls.
+
+## AI-assisted pre-review checkpoint — 2026-12-17
+
+Reviewed main commit `e7be88cfd624b584769eaf08090ace23422ddb42` for #6.
+Scope: approval and target identity, cancellation and emergency-stop semantics,
+AT-SPI exposure, privilege boundaries, model/MCP separation and existing tests.
+This was a source and test pre-review, **not independent human verification**.
+
+- Local targeted mock/offscreen tests: 19 passed.
+- Full local offscreen `make check`: 37 Python tests and 2 Rust tests passed;
+  release build, formatting and Clippy passed.
+- Existing supervised-control tests are included in the portable CI selection
+  by this checkpoint. Additional deterministic focus/cancellation regression
+  coverage belongs to #3.
+- No live AT-SPI action, portal binding, desktop setting change, new capability
+  or release was performed during this review. Prior live tests are not a
+  substitute for security sign-off.
+- Detailed concerns were reported privately to the maintainer per SECURITY.md.
+  Remaining review and remediation are required; keep supervised controls
+  experimental and disarmed. Do not interpret a passing suite as an assurance
+  of race-free cancellation or a security certification.
+- **Disposition:** no experimental control release or promotion. #6 remains
+  open pending an independent authorized human reviewer and review of any
+  required remediation.
