@@ -29,9 +29,11 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: |
           python -m compileall -q glidewren
-          python -m unittest -v tests.test_core.Routing tests.test_bridge tests.test_desktop.PortalTest \
+          python -m unittest -v tests.test_core.Routing tests.test_bridge tests.test_assist tests.test_desktop.PortalTest \
             tests.test_core.WorkspaceTests.test_many_approvals tests.test_core.WorkspaceTests.test_denied \
             tests.test_core.WorkspaceTests.test_stale_approval tests.test_core.WorkspaceTests.test_stale_undo \
             tests.test_core.WorkspaceTests.test_expiry tests.test_core.WorkspaceTests.test_receipt \
+            tests.test_desktop.DesktopTest.test_supervised_controls_require_explicit_arm \
+            tests.test_desktop.DesktopTest.test_supervised_controls_are_disarmed_initially \
             tests.test_desktop.DesktopTest.test_cancel_and_reject_late_result \
             tests.test_desktop.DesktopTest.test_edit_invalidates_approval
