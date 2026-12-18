@@ -35,5 +35,8 @@ jobs:
             tests.test_core.WorkspaceTests.test_expiry tests.test_core.WorkspaceTests.test_receipt \
             tests.test_desktop.DesktopTest.test_supervised_controls_require_explicit_arm \
             tests.test_desktop.DesktopTest.test_supervised_controls_are_disarmed_initially \
+            tests.test_desktop.DesktopTest.test_supervised_controls_declined_approval_never_dispatches \
+            tests.test_desktop.DesktopTest.test_supervised_controls_stop_during_confirmation_never_dispatches \
+            tests.test_desktop.DesktopTest.test_supervised_controls_ignore_stale_discovery_after_stop \
             tests.test_desktop.DesktopTest.test_cancel_and_reject_late_result \
             tests.test_desktop.DesktopTest.test_edit_invalidates_approval
