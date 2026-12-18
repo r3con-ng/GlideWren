@@ -46,3 +46,12 @@ This was a source and test pre-review, **not independent human verification**.
 - **Disposition:** no experimental control release or promotion. #6 remains
   open pending an independent authorized human reviewer and review of any
   required remediation.
+
+## Mock-only cancellation regression coverage
+
+Issue #3: offscreen UI tests cover declining confirmation, stopping while a
+confirmation is pending, and ignoring a stale discovery completion after Stop.
+The tests mock control dispatch and worker objects; they do not start an
+AT-SPI worker, bind a shortcut, or perform real desktop actions. These cases
+verify selected UI-level cancellation behavior, not process-level race freedom.
+The independent review and no-release disposition in #6 remain unchanged.

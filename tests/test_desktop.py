@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from glidewren import guide, portal
 
 try:
@@ -100,6 +100,62 @@ class DesktopTest(unittest.TestCase):
         self.assertFalse(self.window.controls.review.isEnabled())
         self.window.stop()
         self.assertFalse(self.window.controls.ready)
+
+    def test_supervised_controls_declined_approval_never_dispatches(self):
+        controls = self.window.controls
+        controls.guard = Mock()
+        controls.ready = True
+        controls.choices.addItem("Kate / Sample / Find", {
+            "app": "kate", "title": "Sample", "action": "find",
+        })
+
+        with (
+            patch.object(self.window, "confirm", return_value=False) as confirm,
+            patch.object(controls, "run") as dispatch,
+        ):
+            controls.approve()
+            confirm.assert_called_once()
+            dispatch.assert_not_called()
+
+    def test_supervised_controls_stop_during_confirmation_never_dispatches(self):
+        controls = self.window.controls
+        controls.guard = Mock()
+        controls.ready = True
+        controls.choices.addItem("Kate / Sample / Find", {
+            "app": "kate", "title": "Sample", "action": "find",
+        })
+        controls.review.setEnabled(True)
+
+        def late_confirmation(*args):
+            self.window.stop()
+            return True
+
+        with (
+            patch.object(self.window, "confirm", side_effect=late_confirmation),
+            patch.object(controls, "run") as dispatch,
+        ):
+            controls.approve()
+            dispatch.assert_not_called()
+
+        self.assertFalse(controls.ready)
+        self.assertIsNone(controls.guard)
+        self.assertFalse(controls.review.isEnabled())
+        self.assertEqual(controls.choices.count(), 0)
+
+    def test_supervised_controls_ignore_stale_discovery_after_stop(self):
+        controls = self.window.controls
+        old_worker = Mock()
+        controls.worker = old_worker
+        controls.ready = True
+        self.window.stop()
+
+        # Simulate a queued completion from the cancelled discovery worker.
+        old_worker.reset_mock()
+        controls.done(old_worker, None)
+        old_worker.readAllStandardOutput.assert_not_called()
+        self.assertFalse(controls.ready)
+        self.assertFalse(controls.review.isEnabled())
+        self.assertEqual(controls.choices.count(), 0)
 
     def test_complete_sample(self):
         w = self.window
