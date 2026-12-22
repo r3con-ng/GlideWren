@@ -52,6 +52,8 @@ The CLI test command authorizes the fixed recipe. It does not accept arbitrary s
 
 Use a small, trusted project. Regular UTF-8 files up to 512 KiB are supported. Hidden paths, symlinks, hard-linked files, common sensitive filenames and build directories are excluded from content reads. This is not a general secret detector. The project limit is 4,000 entries and the text snapshot limit is 32 MiB. See [security and limitations](SECURITY.md).
 
+Keyboard navigation is local. Focused buttons and the selected tab show a visible focus ring. Confirmation dialogs default to No, and the Stop button or Escape from main-window focus clears pending approvals and cancels active local work. A late result is discarded. These are UI-level controls, not a guarantee that an already-dispatched external action can be rolled back.
+
 ## Credits
 
 The interaction and workflow research drew on [Freefall](https://github.com/walidboulanouar/freefall), [OpenAI Skydive](https://openai.com/index/meet-skydive/) and [Desktop Commander](https://github.com/wonderwhy-er/DesktopCommanderMCP). GlideWren is an independent implementation with no affiliation to these projects.

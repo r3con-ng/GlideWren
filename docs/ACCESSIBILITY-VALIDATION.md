@@ -55,3 +55,21 @@ The tests mock control dispatch and worker objects; they do not start an
 AT-SPI worker, bind a shortcut, or perform real desktop actions. These cases
 verify selected UI-level cancellation behavior, not process-level race freedom.
 The independent review and no-release disposition in #6 remain unchanged.
+
+## Keyboard focus and cancellation regression coverage
+
+Issue #3: additional offscreen Qt tests cover the local keyboard safety
+boundary without starting AT-SPI workers or dispatching desktop controls.
+
+- Focused push buttons and the selected tab show a visible focus style without
+  changing their rendered size.
+- Apply confirmation keeps No as the keyboard default for Return and Escape;
+  neither key performs the write.
+- Escape from main-window focus and keyboard activation of the visible Stop
+  button both clear pending approval and disable Apply.
+- Repeat Return while a local request is active does not start another worker.
+  Escape cancels the local request, and its late result is discarded.
+
+These are mock/offscreen UI-level checks with temporary sample files, not a
+claim of process-level race freedom, full keyboard accessibility, or
+independent security verification. Issue #6 remains open.
