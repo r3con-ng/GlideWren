@@ -39,4 +39,8 @@ jobs:
             tests.test_desktop.DesktopTest.test_supervised_controls_stop_during_confirmation_never_dispatches \
             tests.test_desktop.DesktopTest.test_supervised_controls_ignore_stale_discovery_after_stop \
             tests.test_desktop.DesktopTest.test_cancel_and_reject_late_result \
-            tests.test_desktop.DesktopTest.test_edit_invalidates_approval
+            tests.test_desktop.DesktopTest.test_edit_invalidates_approval \
+            tests.test_desktop.DesktopTest.test_focus_is_visible_on_buttons_and_tabs \
+            tests.test_desktop.DesktopTest.test_keyboard_confirmation_defaults_to_no \
+            tests.test_desktop.DesktopTest.test_keyboard_stop_clears_pending_approval \
+            tests.test_desktop.DesktopTest.test_keyboard_stop_cancels_inflight_request

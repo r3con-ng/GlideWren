@@ -1,10 +1,15 @@
 import os
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
-from glidewren import guide, portal
+from glidewren import assistant, guide, portal
 
 try:
+    from PySide6.QtCore import Qt, QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QMessageBox, QPushButton
     from glidewren.desktop import QApplication, Desktop, STYLE
 except ImportError:
     QApplication = None
@@ -186,6 +191,134 @@ class DesktopTest(unittest.TestCase):
         self.assertFalse(w.apply_button.isEnabled())
         self.assertIsNone(w.project.pending)
         self.assertFalse(w.frame)
+
+    def _image_difference(self, first, second):
+        self.assertEqual(first.size(), second.size())
+        return sum(
+            first.pixel(x, y) != second.pixel(x, y)
+            for y in range(first.height())
+            for x in range(first.width())
+        )
+
+    def test_focus_is_visible_on_buttons_and_tabs(self):
+        w = self.window
+        ask = next(
+            b
+            for b in w.findChildren(QPushButton)
+            if b.text() == "Ask" and b.isVisible()
+        )
+        stop = w.findChild(QPushButton, "stop")
+        bar = w.tabs.tabBar()
+        for name, widget in (
+            ("primary button", ask),
+            ("stop button", stop),
+            ("tab bar", bar),
+        ):
+            with self.subTest(widget=name):
+                w.query.setFocus()
+                self.app.processEvents()
+                unfocused = widget.grab().toImage()
+                widget.setFocus()
+                self.app.processEvents()
+                self.assertTrue(widget.hasFocus())
+                focused = widget.grab().toImage()
+                self.assertGreater(self._image_difference(unfocused, focused), 0)
+
+    def test_keyboard_confirmation_defaults_to_no(self):
+        w = self.window
+        original = (w.project.path / "README.md").read_text()
+        for key in (Qt.Key.Key_Return, Qt.Key.Key_Escape):
+            with self.subTest(key=key):
+                w.preview()
+                self.assertTrue(w.apply_button.isEnabled())
+
+                def answer(key=key):
+                    box = QApplication.activeModalWidget()
+                    self.assertIsInstance(box, QMessageBox)
+                    QTest.keyClick(box, key)
+
+                QTimer.singleShot(0, answer)
+                w.apply()
+                self.assertEqual((w.project.path / "README.md").read_text(), original)
+                self.assertIsNotNone(w.project.pending)
+                self.assertTrue(w.apply_button.isEnabled())
+                w.stop()
+
+    def test_keyboard_stop_clears_pending_approval(self):
+        w = self.window
+        stop_button = w.findChild(QPushButton, "stop")
+        self.assertIsNotNone(stop_button)
+
+        def press_stop():
+            stop_button.setFocus()
+            QTest.keyClick(stop_button, Qt.Key.Key_Space)
+
+        def press_escape():
+            w.prompt.setFocus()
+            QTest.keyClick(w.prompt, Qt.Key.Key_Escape)
+
+        for trigger, activate in (
+            ("escape", press_escape),
+            ("stop button", press_stop),
+        ):
+            with self.subTest(trigger=trigger):
+                w.preview()
+                self.assertIsNotNone(w.project.pending)
+                self.assertTrue(w.apply_button.isEnabled())
+                activate()
+                self.app.processEvents()
+                self.assertIsNone(w.project.pending)
+                self.assertFalse(w.apply_button.isEnabled())
+                self.assertEqual(w.status.text(), "Stopped. Pending approvals cleared.")
+
+    def test_keyboard_stop_cancels_inflight_request(self):
+        w = self.window
+        w.preview()
+        self.assertIsNotNone(w.project.pending)
+        started = threading.Event()
+        release = threading.Event()
+        finished = threading.Event()
+        self.addCleanup(release.set)
+
+        def slow(_text):
+            started.set()
+            try:
+                release.wait(3)
+                return "answer", "LATE ADVICE MUST NOT APPEAR"
+            finally:
+                finished.set()
+
+        baseline_threads = set(threading.enumerate())
+        with patch.object(assistant, "intent", side_effect=slow) as intent:
+            w.prompt.setText("slow request")
+            w.prompt.setFocus()
+            QTest.keyClick(w.prompt, Qt.Key.Key_Return)
+            self.assertTrue(started.wait(2))
+            self.assertTrue(w.busy)
+            QTest.keyClick(w.prompt, Qt.Key.Key_Return)
+            self.assertEqual(intent.call_count, 1)
+            self.assertIn("Wait for the active request", w.status.text())
+            QTest.keyClick(w.prompt, Qt.Key.Key_Escape)
+            self.assertFalse(w.busy)
+            self.assertIsNone(w.project.pending)
+            self.assertFalse(w.apply_button.isEnabled())
+            release.set()
+            self.assertTrue(finished.wait(2))
+            deadline = time.monotonic() + 2
+            while time.monotonic() < deadline:
+                self.app.processEvents()
+                if not any(
+                    t.is_alive() for t in set(threading.enumerate()) - baseline_threads
+                ):
+                    break
+                time.sleep(0.005)
+            self.app.processEvents()
+        self.assertFalse(
+            any(t.is_alive() for t in set(threading.enumerate()) - baseline_threads)
+        )
+        self.assertEqual(w.status.text(), "Stopped. Pending approvals cleared.")
+        self.assertNotIn("LATE ADVICE", w.view.toPlainText())
+        self.assertNotIn("LATE ADVICE", w.hint.text())
 
     def test_edit_invalidates_approval(self):
         w = self.window

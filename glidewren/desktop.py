@@ -46,12 +46,16 @@ QPushButton#primary{background:#00665f;color:white;border:1px solid #00665f}
 QPushButton#primary:hover{background:#064e4c}
 QPushButton#stop{background:#fce5d8;border:1px solid #fce5d8;color:#942e18}
 QPushButton#record:pressed{background:#ffd0b3}
+QPushButton:focus{border:2px solid #0e3036;padding:8px 13px}
+QPushButton#primary:focus{border:2px solid #c3f27d;padding:8px 13px}
+QPushButton#stop:focus{border:2px solid #0e3036;padding:8px 13px}
 QLineEdit,QComboBox,QPlainTextEdit{border:1px solid #c2d3d0;background:white;border-radius:7px;padding:8px;selection-background-color:#186a65;selection-color:white}
 QLineEdit:focus,QComboBox:focus,QPlainTextEdit:focus{border:1px solid #008074}
 QPlainTextEdit{font-family:"Noto Sans Mono","DejaVu Sans Mono",monospace;font-size:13px}
 QTabWidget::pane{border:0;border-top:1px solid #c8d9d7}
 QTabBar::tab{padding:10px 18px;color:#4d6367;font-weight:600}
 QTabBar::tab:selected{border-bottom:3px solid #087970;color:#00665f}
+QTabBar::tab:selected:focus{background:#e4f4ee;border-bottom:3px solid #0e3036}
 QSplitter::handle{background:#e6edeb}
 """
 
