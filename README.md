@@ -18,6 +18,8 @@ make build
 
 Choose **Try sample**. Run the isolated tests and inspect the failing heading. Select **Preview diff**, then **Apply reviewed change**. Rerun the test and try **Undo**. The sample lives in a temporary directory.
 
+For first-run errors or missing optional components, see the [troubleshooting guide](docs/FIRST-RUN-TROUBLESHOOTING.md).
+
 ## What works
 
 | Feature | What to expect |
