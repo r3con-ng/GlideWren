@@ -78,7 +78,7 @@ independent security verification. Issue #6 remains open.
 
 Branch `fix/keyboard-cancellation-acceptance`, based on `0c670bed9469de9c494b0b0f36ed96dc3110c9a2`.
 
-Local offscreen run: `QT_QPA_PLATFORM=offscreen /usr/bin/python3 -m unittest discover -v -s tests` — 54 tests passed. `python3 -m compileall -q glidewren tests` passed. The local `make check` build step could not run because this environment has no installed Rust toolchain (`rustup` reports no installed toolchains); the pre-existing release broker binary was used for the Python tests. Rust format, Clippy, Rust tests and the release build were not run locally.
+Local offscreen run: `QT_QPA_PLATFORM=offscreen /usr/bin/python3 -m unittest discover -v -s tests` — 54 tests passed. `python3 -m compileall -q glidewren tests` passed. The local `make check` build step could not run because this environment has no installed Rust toolchain (`rustup` reports no installed toolchains); the pre-existing release broker binary was used for the Python tests. Rust format, Clippy, Rust tests and the release build were not run locally. Remote GitHub Actions CI passed the Rust format/Clippy/test/release-build steps and 47 portable Python tests, including the new offscreen keyboard and controlled-process cases.
 
 Keyboard accessibility coverage added or expanded:
 
