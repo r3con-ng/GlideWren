@@ -73,3 +73,62 @@ boundary without starting AT-SPI workers or dispatching desktop controls.
 These are mock/offscreen UI-level checks with temporary sample files, not a
 claim of process-level race freedom, full keyboard accessibility, or
 independent security verification. Issue #6 remains open.
+
+## Keyboard and process-lifecycle acceptance evidence — 2026-12-30
+
+Branch `fix/keyboard-cancellation-acceptance`, based on `0c670bed9469de9c494b0b0f36ed96dc3110c9a2`.
+
+Local offscreen run: `QT_QPA_PLATFORM=offscreen /usr/bin/python3 -m unittest discover -v -s tests` — 54 tests passed. `python3 -m compileall -q glidewren tests` passed. The local `make check` build step could not run because this environment has no installed Rust toolchain (`rustup` reports no installed toolchains); the pre-existing release broker binary was used for the Python tests. Rust format, Clippy, Rust tests and the release build were not run locally. Remote GitHub Actions CI passed the Rust format/Clippy/test/release-build steps and 47 portable Python tests, including the new offscreen keyboard and controlled-process cases.
+
+Keyboard accessibility coverage added or expanded:
+
+- `DesktopTest.test_focus_is_visible_on_buttons_and_tabs`: rendered focus
+  difference for prompt/search/replacement fields, combo box, output view,
+  push buttons and selected tab, with unchanged widget size.
+- `DesktopTest.test_tab_and_shift_tab_follow_logical_focus_order`: Tab and
+  Shift+Tab traverse the visible Project page in visual order, wrap, and
+  tab-bar arrow keys switch pages.
+- `DesktopTest.test_confirmation_dialogs_default_to_no_and_restore_focus`:
+  Apply, isolated-tests and supervised-action dialogs default focus to No;
+  Escape/Return decline without acting; focus returns to the invoking control.
+  This exposed a genuine offscreen focus-restoration gap in
+  `Desktop.confirm`, fixed by explicitly restoring the prior focus widget
+  after the dialog closes.
+- `DesktopTest.test_escape_clears_pending_approval_from_focusable_controls`:
+  Escape from fields, selector, output view and tab bar clears pending
+  approval and disables Apply.
+
+Process-level cancellation coverage (`ControlsProcessTest`, 7 tests passed)
+uses controlled Python helper scripts in temporary directories and mocked
+timer callbacks. It does not start AT-SPI, bind a KDE shortcut, call the
+portal, or dispatch real desktop actions:
+
+- Keyboard Escape/Stop terminates active guard and worker `QProcess` children,
+  reaps their process IDs and restores the disarmed UI state.
+- Late completion, error, guard-stop and event signals after cancellation are
+  ignored.
+- Stale discovery/action results and an old timeout callback from a previous
+  session do not alter a new session.
+- Duplicate arming and duplicate worker execution are rejected.
+- The 7-second worker timeout path terminates guard/worker processes and
+  restores disarmed state.
+- Guard termination and a guard emergency-stop event cancel an active worker
+  and restore disarmed state.
+
+Remaining issue #3 limits and gaps:
+
+- These are offscreen Qt and controlled-process tests, not real KDE Wayland
+  validation. Real compositor focus restoration, AT-SPI/screen-reader behavior,
+  KDE shortcut binding and live portal cancellation still require manual
+  desktop validation.
+- Helper processes do not exercise the real `portal.py`/`assist.py` programs
+  against a disposable Kate window or an independent security review. Issue
+  #6 remains open and experimental controls stay disarmed by default.
+
+Issue #2 acceptance check against PR #10 (`0c670bed...`):
+`docs/FIRST-RUN-TROUBLESHOOTING.md` is linked from `README.md`, covers missing
+optional KDE portal/PipeWire components and safe fallback, avoids promising
+Wayland capture on all desktops, and documents sanitized diagnostics. No
+dedicated documentation check exists in this repository. The guide appears to
+satisfy issue #2's acceptance criteria; the issue remains open pending owner
+approval.
