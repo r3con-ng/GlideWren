@@ -327,6 +327,7 @@ class Desktop(QMainWindow):
             self.safe(lambda: done(value))
 
     def confirm(self, title, text):
+        previous = self.focusWidget()
         box = QMessageBox(self)
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setWindowTitle(title)
@@ -335,7 +336,20 @@ class Desktop(QMainWindow):
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         box.setDefaultButton(QMessageBox.StandardButton.No)
-        return box.exec() == QMessageBox.StandardButton.Yes
+        result = box.exec()
+        box.deleteLater()
+        if previous is not None:
+
+            def restore():
+                try:
+                    if previous.isVisible() and previous.isEnabled():
+                        self.activateWindow()
+                        previous.setFocus(Qt.FocusReason.OtherFocusReason)
+                except RuntimeError:
+                    pass
+
+            QTimer.singleShot(0, restore)
+        return result == QMessageBox.StandardButton.Yes
 
     def choose(self):
         folder = QFileDialog.getExistingDirectory(self, "Choose a project")
