@@ -5,12 +5,13 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
-from glidewren import assistant, controls as controls_module, guide, portal
+from glidewren import assistant, guide, portal
 
 try:
     from PySide6.QtCore import QCoreApplication, QEvent, QProcess, Qt, QTimer
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QMessageBox, QPushButton
+    from glidewren import controls as controls_module
     from glidewren.desktop import QApplication, Desktop, STYLE
 except ImportError:
     QApplication = None
